@@ -1,0 +1,46 @@
+import pandas as pd
+from datetime import datetime, timedelta
+
+# 1. Carregamento dos Dados
+def carregar_dados(caminho):
+    df = pd.read_csv(caminho)
+    # Converter a coluna de data para o formato datetime
+    df['due_date'] = pd.to_datetime(df['due_date'])
+    return df
+
+# 2. Processamento e Cálculos
+def analisar_shortages(df):
+    # Calcular o valor da falta (Shortage Amount) por linha
+    # Geralmente: Valor da Fatura - Valor Pago
+    df['shortage_val'] = df['invoice_total_amount'] - df['paid_amount']
+    
+    # Definir a data de referência (Hoje) para calcular Current vs Aged
+    hoje = datetime.now()
+    limite_aged = hoje - timedelta(days=90)
+    
+    # Extrair o Ano da data de vencimento
+    df['year'] = df['due_date'].dt.year
+    
+    # 3. Gerar as métricas solicitadas
+    
+    # Métrica 1: Valor Total de Shortage
+    total_shortage = df['shortage_val'].sum()
+    
+    # Métrica 2: Decomposição Anual
+    annual_breakdown = df.groupby('year')['shortage_val'].sum().reset_index()
+    
+    # Métrica 3: Aged Shortages (> 90 dias do vencimento)
+    # Filtramos apenas as faturas cujo vencimento passou de 90 dias
+    aged_df = df[df['due_date'] < limite_aged]
+    aged_breakdown = aged_df.groupby('year')['shortage_val'].sum().reset_index()
+    
+    return total_shortage, annual_breakdown, aged_breakdown
+
+# Execução
+if __name__ == "__main__":
+    data = carregar_dados('data/shortages_data.csv')
+    total, anual, aged = analisar_shortages(data)
+    
+    print(f"Valor Total de Shortage: ${total:,.2f}")
+    print("\nDecomposição Anual:\n", anual)
+    print("\nShortages Antigos (Aged) por Ano:\n", aged)
